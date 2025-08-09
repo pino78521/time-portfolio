@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Time Portfolio – MVP + History</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root { --bg:#0b1220; --panel:#121a2a; --ink:#e6eefc; --muted:#9bb2d1; --accent:#6aa6ff; --ok:#4ade80; --warn:#fbbf24; --bad:#fb7185; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; color: var(--ink); background: radial-gradient(1200px 800px at 70% -10%, #1b2a4a 0%, var(--bg) 60%); }
+    header { padding: 24px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    header h1 { font-size: 20px; margin:0; letter-spacing:0.3px; }
+    header .tag { font-size:12px; color: var(--muted); }
+    main { display:grid; grid-template-columns: 360px 1fr; gap:20px; padding: 0 20px 40px; }
+    .card { background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.00)); border: 1px solid rgba(255,255,255,0.07); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
+    .card h2 { margin:0 0 12px 0; font-size:16px; color: var(--ink); }
+    .left { display:flex; flex-direction:column; gap:20px; }
+    .section { padding:16px 16px 12px; }
+    label { font-size:12px; color: var(--muted); display:block; margin-bottom:6px; }
+    input[type="number"], input[type="text"], select { width:100%; background:#0d1525; color:var(--ink); border:1px solid rgba(255,255,255,0.1); border-radius:10px; padding:10px 12px; outline:none; }
+    .row { display:grid; grid-template-columns: 1fr 90px; gap:10px; align-items:end; }
+    .cat { display:grid; grid-template-columns: 1fr 70px; gap:10px; align-items:center; margin:8px 0; }
+    .muted { color: var(--muted); font-size:12px; }
+    .total { font-weight:700; }
+    button { background: linear-gradient(180deg, #69a6ff, #2e7bff); border:none; color:white; padding:10px 14px; border-radius:12px; font-weight:700; cursor:pointer; }
+    button.secondary { background: transparent; border:1px solid rgba(255,255,255,0.2); color: var(--ink); }
+    canvas { background: rgba(0,0,0,0.1); border-radius: 16px; }
+    .grid { display:grid; grid-template-columns: repeat(2, 1fr); gap:20px; padding:20px; }
+    .kpi { padding:16px; border-top:1px solid rgba(255,255,255,0.06); display:grid; grid-template-columns: repeat(4, 1fr); gap:12px; }
+    .kpi .item { background: rgba(255,255,255,0.03); padding:12px; border: 1px solid rgba(255,255,255,0.06); border-radius:12px; }
+    .item .label { font-size:11px; color: var(--muted); }
+    .item .value { font-weight:800; font-size:16px; }
+    .hint { font-size:12px; color: var(--muted); margin-top:8px; }
+    .footer { padding: 10px 20px 20px; text-align:center; color: var(--muted); font-size:12px; }
+
+    /* History Calendar */
+    .calendar { padding: 12px; }
+    .cal-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+    .cal-title { font-weight:700; }
+    .cal-grid { display:grid; grid-template-columns: repeat(7, 1fr); gap:6px; }
+    .dow { text-align:center; font-size:11px; color: var(--muted); padding:4px 0; }
+    .day { height:40px; border-radius:10px; border:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center; position:relative; cursor:pointer; background: rgba(255,255,255,0.02); }
+    .day.out { opacity:0.35; }
+    .day.today { outline:2px solid var(--accent); }
+    .dot { position:absolute; bottom:5px; width:6px; height:6px; border-radius:50%; }
+    .dot.green { background: var(--ok); }
+    .dot.yellow { background: var(--warn); }
+    .dot.red { background: var(--bad); }
+    .toolbar { display:flex; gap:8px; flex-wrap:wrap; }
+    .file-input { display:none; }
+    @media (max-width: 980px) { main { grid-template-columns: 1fr; } .kpi { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>⏳ Time Portfolio <span class="tag">(MVP + History)</span></h1>
+    <div class="muted">Track your daily hours → see lifetime allocation → rebalance time.</div>
+  </header>
+
+  <main>
+    <div class="left">
+      <div class="card section">
+        <h2>Profile</h2>
+        <div class="row" style="margin-bottom:8px;">
+          <div>
+            <label>Your name</label>
+            <input id="name" type="text" placeholder="e.g., Pino" />
+          </div>
+          <div>
+            <label>Age</label>
+            <input id="age" type="number" min="1" max="120" value="45" />
+          </div>
+        </div>
+        <div class="row" style="margin-bottom:8px;">
+          <div>
+            <label>Life expectancy (editable)</label>
+            <input id="lifeExp" type="number" min="50" max="120" value="82" />
+          </div>
+          <div>
+            <label>Target sleep (hrs/day)</label>
+            <input id="sleepTarget" type="number" min="0" max="24" value="7.5" />
+          </div>
+        </div>
+        <button id="saveProfile">Save profile</button>
+        <div class="hint">Stored locally in your browser (no server).</div>
+      </div>
+
+      <div class="card section">
+        <h2>Daily Time Log (<span id="selectedDate">2025-08-09</span>)</h2>
+        <div id="cats"></div>
+        <div class="muted">Total hours: <span class="total" id="totalHrs">0</span>/24</div>
+        <div class="toolbar" style="margin-top:10px;">
+          <button id="saveDay">Save day</button>
+          <button id="clearDay" class="secondary">Clear</button>
+          <button id="copyPrev" class="secondary">Copy yesterday</button>
+        </div>
+        <div class="hint">Tip: you can click any date in the calendar to view/edit it.</div>
+      </div>
+
+      <div class="card section">
+        <h2>Goals (ideal allocation)</h2>
+        <div id="goals"></div>
+        <div class="muted">We normalize goals when comparing to today.</div>
+        <button id="saveGoals">Save goals</button>
+      </div>
+
+      <div class="card section calendar">
+        <div class="cal-head">
+          <button id="prevMonth" class="secondary">◀</button>
+          <div class="cal-title" id="calTitle">Month YYYY</div>
+          <button id="nextMonth" class="secondary">▶</button>
+        </div>
+        <div class="cal-grid" id="dow">
+          <div class="dow">Sun</div><div class="dow">Mon</div><div class="dow">Tue</div>
+          <div class="dow">Wed</div><div class="dow">Thu</div><div class="dow">Fri</div><div class="dow">Sat</div>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div class="hint">Dot colors show family goal status: <span style="color:var(--ok)">●</span> met, <span style="color:var(--warn)">●</span> close, <span style="color:var(--bad)">●</span> missed.</div>
+        <div class="toolbar" style="margin-top:10px;">
+          <button id="exportCSV" class="secondary">Export CSV</button>
+          <button id="exportJSON" class="secondary">Export JSON</button>
+          <label for="importJSON" class="secondary" style="padding:10px 14px; border-radius:12px; border:1px solid rgba(255,255,255,0.2); cursor:pointer;">Import JSON</label>
+          <input type="file" id="importJSON" class="file-input" accept=".json,application/json" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="grid">
+        <div>
+          <div class="section">
+            <h2>Today’s Pie</h2>
+            <canvas id="pie"></canvas>
+          </div>
+        </div>
+        <div>
+          <div class="section">
+            <h2>Projection (lifetime totals)</h2>
+            <canvas id="bars"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="kpi">
+        <div class="item">
+          <div class="label">Years left (to expectancy)</div>
+          <div class="value" id="yearsLeft">–</div>
+        </div>
+        <div class="item">
+          <div class="label">Holiday seasons left w/ parents (est.)</div>
+          <div class="value" id="holidaysLeft">–</div>
+        </div>
+        <div class="item">
+          <div class="label">If unchanged: years at work</div>
+          <div class="value" id="yearsWork">–</div>
+        </div>
+        <div class="item">
+          <div class="label">Goal gap vs. today (family)</div>
+          <div class="value" id="familyGap">–</div>
+        </div>
+      </div>
+      <div class="section">
+        <p class="muted">“You don’t manage time. You allocate it. Like a portfolio.”</p>
+      </div>
+    </div>
+  </main>
+
+  <div class="footer">MVP with History. Data stays in your browser (LocalStorage). No accounts, no tracking.</div>
+
+  <script>
+    // ---------- Utilities ----------
+    const fmtDate = (d) => d.toISOString().slice(0,10);
+    const parseISO = (s) => new Date(s + 'T00:00:00');
+    const todayStr = '2025-08-09';
+
+    // ---------- Config ----------
+    const DEFAULT_CATEGORIES = [
+      { key:'work', label:'Work', hrs:8, goal:6 },
+      { key:'family', label:'Family / Relationships', hrs:2.5, goal:4 },
+      { key:'friends', label:'Friends / Social', hrs:0.5, goal:1.5 },
+      { key:'health', label:'Health / Fitness', hrs:1, goal:1 },
+      { key:'hobbies', label:'Hobbies / Learning', hrs:1, goal:1.5 },
+      { key:'commute', label:'Commute / Chores', hrs:1.5, goal:1 },
+      { key:'screen', label:'Screen / Entertainment', hrs:3, goal:1.5 },
+      { key:'sleep', label:'Sleep', hrs:7.5, goal:7.5 },
+    ];
+
+    // ---------- Elements ----------
+    const els = {
+      name: document.getElementById('name'),
+      age: document.getElementById('age'),
+      lifeExp: document.getElementById('lifeExp'),
+      sleepTarget: document.getElementById('sleepTarget'),
+      cats: document.getElementById('cats'),
+      goalsEl: document.getElementById('goals'),
+      totalHrs: document.getElementById('totalHrs'),
+      yearsLeft: document.getElementById('yearsLeft'),
+      holidaysLeft: document.getElementById('holidaysLeft'),
+      yearsWork: document.getElementById('yearsWork'),
+      familyGap: document.getElementById('familyGap'),
+      saveDay: document.getElementById('saveDay'),
+      clearDay: document.getElementById('clearDay'),
+      copyPrev: document.getElementById('copyPrev'),
+      saveGoals: document.getElementById('saveGoals'),
+      saveProfile: document.getElementById('saveProfile'),
+      selectedDate: document.getElementById('selectedDate'),
+      calTitle: document.getElementById('calTitle'),
+      calGrid: document.getElementById('calGrid'),
+      prevMonth: document.getElementById('prevMonth'),
+      nextMonth: document.getElementById('nextMonth'),
+      exportCSV: document.getElementById('exportCSV'),
+      exportJSON: document.getElementById('exportJSON'),
+      importJSON: document.getElementById('importJSON')
+    };
+
+    // ---------- State ----------
+    let categories = JSON.parse(localStorage.getItem('tp_categories') || 'null') || DEFAULT_CATEGORIES;
+    let profile = JSON.parse(localStorage.getItem('tp_profile') || 'null') || { name:'', age:45, lifeExp:82, sleepTarget:7.5 };
+    let goals = JSON.parse(localStorage.getItem('tp_goals') || 'null') || Object.fromEntries(DEFAULT_CATEGORIES.map(c=>[c.key, c.goal]));
+    let history = JSON.parse(localStorage.getItem('tp_history') || 'null') || {}; // { 'YYYY-MM-DD': { key: hours, ... } }
+    let selected = todayStr;
+
+    // ---------- Build Inputs ----------
+    function buildCategoryInputs() {
+      els.cats.innerHTML = '';
+      categories.forEach(cat => {
+        const wrap = document.createElement('div');
+        wrap.className = 'cat';
+        wrap.innerHTML = `
+          <div>
+            <label>${cat.label}</label>
+            <input type="range" min="0" max="16" step="0.25" value="${cat.hrs}" data-key="${cat.key}" aria-label="${cat.label} hours slider" />
+          </div>
+          <input type="number" min="0" max="24" step="0.25" value="${cat.hrs}" data-key="${cat.key}" />
+        `;
+        els.cats.appendChild(wrap);
+      });
+      syncTotal();
+    }
+
+    function buildGoalInputs() {
+      els.goalsEl.innerHTML = '';
+      categories.forEach(cat => {
+        const g = goals[cat.key] ?? cat.goal;
+        const wrap = document.createElement('div');
+        wrap.className = 'cat';
+        wrap.innerHTML = `
+          <div>
+            <label>${cat.label} (goal hrs/day)</label>
+            <input type="range" min="0" max="16" step="0.25" value="${g}" data-goal="${cat.key}" />
+          </div>
+          <input type="number" min="0" max="24" step="0.25" value="${g}" data-goal="${cat.key}" />
+        `;
+        els.goalsEl.appendChild(wrap);
+      });
+    }
+
+    // ---------- Persistence ----------
+    function saveDay() {
+      // Save current sliders into categories array
+      const nums = document.querySelectorAll('#cats input[type="number"]');
+      nums.forEach(n => {
+        const key = n.dataset.key;
+        const c = categories.find(c=>c.key===key);
+        c.hrs = Number(n.value);
+      });
+      localStorage.setItem('tp_categories', JSON.stringify(categories));
+
+      // Save snapshot to history for selected date
+      const entry = Object.fromEntries(categories.map(c=>[c.key, c.hrs]));
+      history[selected] = entry;
+      localStorage.setItem('tp_history', JSON.stringify(history));
+
+      drawCalendar();
+      drawCharts();
+    }
+
+    function loadDay(dateStr) {
+      selected = dateStr;
+      els.selectedDate.textContent = dateStr;
+      const entry = history[dateStr];
+      if (entry) {
+        categories = categories.map(c=> ({...c, hrs: Number(entry[c.key] ?? c.hrs)}));
+      } else {
+        // If no history, keep current categories (or zero them? we'll keep to avoid wiping data)
+      }
+      localStorage.setItem('tp_categories', JSON.stringify(categories));
+      buildCategoryInputs();
+      drawCharts();
+    }
+
+    // ---------- Helpers ----------
+    function syncTotal() {
+      const totals = document.querySelectorAll('#cats input[type="number"]');
+      let total = 0;
+      totals.forEach(i=> total += Number(i.value||0));
+      els.totalHrs.textContent = total.toFixed(2);
+      drawCharts();
+    }
+
+    function bindSync(containerId, attr) {
+      document.getElementById(containerId).addEventListener('input', (e)=>{
+        const t = e.target; if (!(t instanceof HTMLInputElement)) return;
+        const key = t.dataset[attr]; if (!key) return;
+        const parent = t.closest('.cat');
+        const partner = [...parent.querySelectorAll('input')].find(i=> i!==t);
+        partner.value = t.value;
+        if(attr==='key') {
+          const c = categories.find(c=>c.key===key); c.hrs = Number(t.value);
+          localStorage.setItem('tp_categories', JSON.stringify(categories));
+          syncTotal();
+        } else {
+          goals[key] = Number(t.value);
+        }
+      });
+    }
+
+    function saveProfileFn() {
+      profile = {
+        name: els.name.value.trim(),
+        age: Number(els.age.value),
+        lifeExp: Number(els.lifeExp.value),
+        sleepTarget: Number(els.sleepTarget.value)
+      };
+      localStorage.setItem('tp_profile', JSON.stringify(profile));
+      drawCharts();
+      drawCalendar(); // color thresholds depend on goals, keep consistent
+    }
+
+    function saveGoalsFn() {
+      localStorage.setItem('tp_goals', JSON.stringify(goals));
+      drawCharts();
+      drawCalendar();
+    }
+
+    function copyYesterday() {
+      const d = parseISO(selected);
+      const y = new Date(d); y.setDate(d.getDate()-1);
+      const ys = fmtDate(y);
+      if (history[ys]) {
+        const entry = history[ys];
+        categories = categories.map(c=> ({...c, hrs: Number(entry[c.key] ?? c.hrs)}));
+        localStorage.setItem('tp_categories', JSON.stringify(categories));
+        buildCategoryInputs();
+        drawCharts();
+      }
+    }
+
+    // ---------- Projection Logic ----------
+    function yearsRemaining() { return Math.max(0, (profile.lifeExp||82) - (profile.age||45)); }
+    function dailyToYears(hrsPerDay, years=yearsRemaining()) { return (hrsPerDay * 365.25 * years) / 24; }
+
+    // ---------- Charts ----------
+    let pieChart, barChart;
+    function drawCharts() {
+      // Inputs
+      els.name.value = profile.name || '';
+      els.age.value = profile.age || 45;
+      els.lifeExp.value = profile.lifeExp || 82;
+      els.sleepTarget.value = profile.sleepTarget || 7.5;
+
+      const labels = categories.map(c=>c.label);
+      const dataToday = categories.map(c=>c.hrs);
+      const projYears = categories.map(c=> dailyToYears(c.hrs));
+
+      // KPIs
+      const yrsLeft = yearsRemaining();
+      els.yearsLeft.textContent = yrsLeft.toFixed(1);
+      els.holidaysLeft.textContent = Math.max(0, Math.round(yrsLeft));
+      const workIdx = categories.findIndex(c=>c.key==='work');
+      els.yearsWork.textContent = projYears[workIdx] ? projYears[workIdx].toFixed(1) : '0.0';
+      const famIdx = categories.findIndex(c=>c.key==='family');
+      const famGap = (goals['family']||0) - (categories[famIdx]?.hrs||0);
+      els.familyGap.textContent = (famGap>=0?'+':'') + famGap.toFixed(1) + ' hrs/day';
+
+      // Pie
+      const pieCtx = document.getElementById('pie').getContext('2d');
+      if (pieChart) pieChart.destroy();
+      pieChart = new Chart(pieCtx, {
+        type: 'doughnut',
+        data: { labels, datasets: [{ data: dataToday }] },
+        options: { plugins: { legend: { labels: { color: '#e6eefc' } } } , borderColor:'rgba(0,0,0,0)', cutout: '55%' }
+      });
+
+      // Bars
+      const barCtx = document.getElementById('bars').getContext('2d');
+      if (barChart) barChart.destroy();
+      barChart = new Chart(barCtx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label:"Projected years (keep today's pattern)", data: projYears },
+          ]
+        },
+        options: {
+          plugins: { legend: { labels: { color:'#e6eefc' } } },
+          scales: { x: { ticks:{ color:'#e6eefc' } }, y: { ticks:{ color:'#e6eefc' } } }
+        }
+      });
+    }
+
+    // ---------- Calendar ----------
+    let calYear = new Date().getFullYear();
+    let calMonth = new Date().getMonth(); // 0-11
+
+    function drawCalendar() {
+      const first = new Date(calYear, calMonth, 1);
+      const startDay = first.getDay();
+      const daysInMonth = new Date(calYear, calMonth+1, 0).getDate();
+      const prevDays = new Date(calYear, calMonth, 0).getDate();
+
+      const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+      els.calTitle.textContent = monthNames[calMonth] + ' ' + calYear;
+
+      els.calGrid.innerHTML = '';
+
+      // filler days from prev month
+      for (let i=0;i<startDay;i++) {
+        const d = document.createElement('div');
+        d.className = 'day out';
+        d.textContent = (prevDays - startDay + 1 + i);
+        els.calGrid.appendChild(d);
+      }
+      // real days
+      for (let day=1; day<=daysInMonth; day++) {
+        const d = document.createElement('div');
+        d.className = 'day';
+        const dateStr = fmtDate(new Date(calYear, calMonth, day));
+        d.textContent = day;
+        if (dateStr === todayStr) d.classList.add('today');
+        // color dot based on family goal
+        const entry = history[dateStr];
+        const dot = document.createElement('div');
+        dot.className = 'dot';
+        if (entry) {
+          const fam = Number(entry['family'] ?? 0);
+          const goal = Number(goals['family'] ?? 0);
+          const ratio = goal ? (fam/goal) : 1;
+          const cls = ratio >= 1 ? 'green' : (ratio >= 0.7 ? 'yellow' : 'red');
+          dot.classList.add(cls);
+          dot.style.left = '50%'; dot.style.transform = 'translateX(-50%)';
+        }
+        d.appendChild(dot);
+        d.addEventListener('click', ()=> loadDay(dateStr));
+        els.calGrid.appendChild(d);
+      }
+      // filler next month to complete grid (optional)
+      const totalCells = startDay + daysInMonth;
+      const nextFill = (7 - (totalCells % 7)) % 7;
+      for (let i=1;i<=nextFill;i++) {
+        const d = document.createElement('div');
+        d.className = 'day out';
+        d.textContent = i;
+        els.calGrid.appendChild(d);
+      }
+    }
+
+    // ---------- Export / Import ----------
+    function exportCSV() {
+      // CSV header
+      const keys = DEFAULT_CATEGORIES.map(c=>c.key);
+      let csv = 'date,' + keys.join(',') + '\n';
+      Object.keys(history).sort().forEach(ds => {
+        const row = [ds, ...keys.map(k => history[ds][k] ?? '')];
+        csv += row.join(',') + '\n';
+      });
+      const blob = new Blob([csv], {type:'text/csv'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'time_portfolio_history.csv';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function exportJSON() {
+      const data = { profile, goals, history };
+      const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'time_portfolio_backup.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function importJSONFile(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const obj = JSON.parse(reader.result);
+          if (obj.profile) profile = obj.profile;
+          if (obj.goals) goals = obj.goals;
+          if (obj.history) history = obj.history;
+          localStorage.setItem('tp_profile', JSON.stringify(profile));
+          localStorage.setItem('tp_goals', JSON.stringify(goals));
+          localStorage.setItem('tp_history', JSON.stringify(history));
+          // When importing, also load today's data into sliders if available
+          if (history[selected]) {
+            categories = categories.map(c=> ({...c, hrs: Number(history[selected][c.key] ?? c.hrs)}));
+            localStorage.setItem('tp_categories', JSON.stringify(categories));
+          }
+          buildCategoryInputs();
+          buildGoalInputs();
+          drawCalendar();
+          drawCharts();
+          alert('Import complete.');
+        } catch(e) {
+          alert('Invalid JSON file.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ---------- Events ----------
+    document.getElementById('saveDay').addEventListener('click', saveDay);
+    document.getElementById('clearDay').addEventListener('click', ()=>{
+      categories = categories.map(c=> ({...c, hrs: 0}));
+      localStorage.setItem('tp_categories', JSON.stringify(categories));
+      buildCategoryInputs();
+    });
+    document.getElementById('copyPrev').addEventListener('click', copyYesterday);
+    document.getElementById('saveGoals').addEventListener('click', saveGoalsFn);
+    document.getElementById('saveProfile').addEventListener('click', saveProfileFn);
+    document.getElementById('prevMonth').addEventListener('click', ()=>{ calMonth--; if (calMonth<0) { calMonth=11; calYear--; } drawCalendar(); });
+    document.getElementById('nextMonth').addEventListener('click', ()=>{ calMonth++; if (calMonth>11) { calMonth=0; calYear++; } drawCalendar(); });
+    document.getElementById('exportCSV').addEventListener('click', exportCSV);
+    document.getElementById('exportJSON').addEventListener('click', exportJSON);
+    document.getElementById('importJSON').addEventListener('change', (e)=>{ if (e.target.files[0]) importJSONFile(e.target.files[0]); });
+
+    function initSelectedToToday() {
+      selected = todayStr;
+      els.selectedDate.textContent = selected;
+      // if a snapshot exists for today, load it; else keep categories as-is
+      if (history[selected]) {
+        categories = categories.map(c=> ({...c, hrs: Number(history[selected][c.key] ?? c.hrs)}));
+        localStorage.setItem('tp_categories', JSON.stringify(categories));
+      }
+    }
+
+    // ---------- Init ----------
+    buildCategoryInputs();
+    buildGoalInputs();
+    initSelectedToToday();
+    drawCalendar();
+    drawCharts();
+  </script>
+</body>
+</html>
